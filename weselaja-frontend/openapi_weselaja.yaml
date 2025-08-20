@@ -1,0 +1,536 @@
+openapi: 3.0.3
+info:
+  title: WeselAja API
+  version: 1.0.0
+  description: API WeselAja
+
+servers:
+  - url: https://api.weselaja.com/v1
+
+security:
+  - BearerAuth: []
+        
+#ini bagian "saya mengerti" di hasil AI nya
+paths:
+  /me/ai-results/{aiResultId}:
+    patch:
+      summary: Tandai anomali sebagai sudah dimengerti oleh user
+      description: |
+        User menekan tombol "Saya Mengerti" pada notifikasi anomali transaksi.
+        Status anomali akan diperbarui menjadi acknowledged 
+      parameters:
+        - name: aiResultId
+          in: path
+          required: true
+          description: "ID anomali yang ingin diubah status acknowledged-nya"
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                acknowledged:
+                  type: boolean
+                  description: |
+                    Status acknowledged:
+                    - true: User sudah menekan "Saya Mengerti" (notifikasi dianggap sudah dipahami).
+                    - false: User belum menekan "Saya Mengerti" (notifikasi masih aktif).
+                  example: true
+              required:
+                - acknowledged
+      responses:
+        '200':
+          description: Status acknowledged pada anomali berhasil diperbarui
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Anomali sudah ditandai sebagai dimengerti
+        '400':
+          description: Permintaan tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Data tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Kesalahan server internal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+
+  #ini untuk manggil hasil deteksi AI nya (semua hasil deteksi AI baik yg aktif atau tidak)
+  /me/ai-results:
+    get:
+      summary: Ambil data yang bersifat anomali (deteksi AI dan penurunan penjualan)untuk dashboard
+      responses:
+        '200':
+          description: Data Hasil AI berhasil diambil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AiResults'
+        '400':
+          description: Permintaan tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Data tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description:  Kesalahan server internal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  #ini juga akan mengembalikan keseluruhan hasil (total pendapatan dan total transaksi)
+  /me/transactions/summary: 
+    get:
+      summary: Ambil ringkasan transaksi harian merchant
+      description: Mengambil data ringkasan transaksi hari ini, termasuk tanggal, total uang masuk, dan total transaksi.
+      parameters:
+        - name: period
+          in: query
+          required: false
+          description: "Urutan data transaksi berdasarkan periode hari ini, minggu ini, bulan ini, dan 3 bulan terakhir"
+          schema:
+            type: string
+            enum: [today, this_week, this_month, three_months]
+            default: today
+      responses:
+        '200':
+          description: Ringkasan transaksi harian berhasil diambil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  period:                            
+                    type: string
+                    example: today
+                    description: Periode yang ditampilkan  
+                  date:
+                    type: string
+                    format: date
+                    example: "2025-06-22"
+                    description: Tanggal ringkasan transaksi
+                  totalIncome:
+                    type: integer
+                    example: 500000
+                    description: Total uang masuk hari ini (dalam rupiah)
+                  totalTransaction:
+                    type: integer
+                    example: 6
+                    description: Total transaksi hari ini
+        '400':
+          description: Permintaan tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Data tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description:  Kesalahan server internal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /me/transactions: 
+    get:
+      summary: Ambil daftar riwayat transaksi harian merchant 
+      description: |
+        Mengambil daftar transaksi milik merchant tertentu untuk hari ini
+        Data yang dikembalikan meliputi waktu transaksi, nominal, metode pembayaran, dan deskripsi singkat.
+      parameters:
+        - name: sort
+          in: query
+          required: false
+          description: "Urutan data transaksi, 'desc' untuk terbaru ke terlama, 'asc' untuk terlama ke terbaru."
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: desc
+        - name: limit
+          in: query
+          required: false
+          description: "Jumlah transaksi yang diambil per request."
+          schema:
+            type: integer
+            default: 5
+        - name: offset
+          in: query
+          required: false
+          description: "Jumlah data yang dilewati dari awal daftar."
+          schema:
+            type: integer
+            default: 0
+      responses:
+        '200':
+          description: Daftar transaksi harian berhasil diambil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    description: Daftar transaksi hari ini
+                    items:
+                      $ref: '#/components/schemas/Transactions'
+        '400':
+          description: Permintaan tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Data transaksi tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Terjadi kesalahan pada server
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /me/advertisements:
+    get:
+      summary: Ambil 3 daftar iklan untuk dashboard
+      parameters:
+        - name: sort
+          in: query
+          required: false
+          description: "Urutan data iklan, 'desc' untuk terbaru ke terlama, 'asc' untuk terlama ke terbaru."
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: desc
+        - name: limit
+          in: query
+          required: false
+          description: "Jumlah iklan yang diambil per request (misal: 3 untuk dashboard)."
+          schema:
+              type: integer
+              example: 
+      responses:
+        '200':
+          description: Daftar iklan yang berhasil diambil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Advertisements'
+        '400':
+          description: Permintaan tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Data iklan tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description:  Kesalahan server internal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  # ini menggunakan path param bukan query params karena profile (data usaha) dan lihat qris adalah resource yang berbeda. lihat resource nya sama atau tidak, kalau sama pakai query param juga bisa
+  /me/profile:
+    get:
+      summary: Ambil data profil usaha merchant
+      description: |
+        Mengambil data profil usaha merchant berdasarkan ID merchant.
+        Data meliputi nama usaha, jenis usaha, jam buka, email, nomor telepon, alamat lengkap, dan tautan Google Maps.
+      responses:
+        '200':
+          description: Data profil usaha berhasil diambil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MerchantProfile'
+        '400':
+          description: Permintaan tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Data profil usaha tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description:  Kesalahan server internal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  # ini menggunakan path param bukan jadi query params karena profile (data usaha) dan lihat qris adalah resource yang berbeda
+  /me/qris:
+    get:
+      summary: Ambil data QRIS merchant
+      description: |
+        Mengambil data QRIS merchant berdasarkan ID merchant.
+        Data meliputi nama merchant, NMID, dan URL gambar QRIS.
+      responses:
+        '200':
+          description: Data QRIS berhasil diambil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MerchantQRIS'
+        '400':
+          description: Permintaan tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Data QRIS tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description:  Kesalahan server internal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+
+  securitySchemes:
+      BearerAuth:
+        type: http
+        scheme: bearer
+        bearerFormat: jwt
+        
+  schemas:
+    ErrorResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          description: Kode error HTTP
+          example: 404
+        message:
+          type: string
+          description: Pesan error yang mudah dipahami
+          example: "Data tidak ditemukan"
+        detail:
+          type: string
+          description: Penjelasan tambahan error (opsional)
+          example: "Merchant ID tidak ditemukan di database"
+
+    AiResults: 
+      type: object
+      properties:
+        aiResultId:
+          type: string
+          description: ID dari AI Result
+          example: "23e4567-e89b-12d3-a456-426614174000"
+        merchantId:
+          type: string
+          description: ID dari merchant
+          example: "23e4567-e89b-12d3-a456-426614174000"
+        time:
+          type: string
+          format: date-time
+          description: Waktu deteksi anomali
+          example: "2025-06-22T19:20:00+07:00"
+        confidenceScore:
+          type: number
+          format: float
+          description: Tingkat keyakinan AI (0-1)
+          example: 0.92
+        acknowledged:
+          type: boolean
+          description: Status acknowledged notifikasi anomali
+          example: true
+        anomalyType:
+          type: string
+          enum: [anomaly, salesDrop]
+          description: Jenis hasil AI (deteksi anomali atau penurunan penjualan)
+          example: "anomaly"
+        description:
+          type: string
+          description: Penjelasan anomali
+          example: "Transaksi tidak biasa terdeteksi pada 22 Juni 2025"
+          
+    Transactions: 
+      type: object
+      properties:
+        transactionId:
+          type: string
+          description: ID transaksi
+          example: "23e4567-e89b-12d3-a456-426614174000"
+        webhookReceivedAt: 
+          type: string
+          format: date-time
+          description: Waktu transaksi (ISO 8601)
+          example: "2025-06-22T19:20:00+07:00"
+        amount:
+          type: integer
+          description: Nominal transaksi (dalam rupiah)
+          example: 50000
+        customerName:
+          type: string
+          description: nama pengirim (sementara QRIS atau sumber transfer pakai ini dulu)
+        epayApprovalCode: 
+          type: string
+          description: "kode terakhir pembayaran"
+          example: "238491678"
+        description:
+          type: string
+          description: Deskripsi singkat transaksi
+          example: "Pembayaran QRIS"
+
+    Advertisements: 
+      type: object
+      properties:
+        advertisementId:
+          type: string
+          description: ID iklan
+          example: "23e4567-e89b-12d3-a456-426614174000"
+        title:
+          type: string
+          description: Judul iklan utama
+          example: "Diskon Wajan Premium"
+        imageUrl:
+          type: string
+          description: URL gambar iklan
+          example: "https://cdn.example.com/banner1.png"
+        redirectUrl:
+          type: string
+          description: Link tujuan iklan
+          example: "https://tokomu.com/promo"
+        startDate:
+          type: string
+          format: date
+          description: Tanggal awal iklan berlaku
+          example: "2025-07-01"
+        endDate:
+          type: string
+          format: date
+          description: Tanggal terakhir iklan berlaku
+          example: "2025-07-10"
+        isActive:
+          type: boolean
+          description: menunjukkan iklan aktif sampai kapan
+          example: true
+
+    MerchantProfile: 
+      type: object
+      properties:
+        merchantId:
+          type: string
+          description: ID merchant
+          example: "23e4567-e89b-12d3-a456-426614174000"
+        merchantName:
+          type: string
+          description: Nama Usaha
+          example: "Warung Makan Ibu Siti"
+        businessCategory:
+          type: string
+          description: Jenis Usaha
+          example: "Makanan & Minuman (Kuliner)"
+        openTime:
+          type: string
+          format: time
+          description: Jam Buka
+          example: "07:00"
+        closeTime:
+          type: string
+          format: time
+          description: Jam tutup
+          example: "07:00"      #tapi nanti tampilannya di front end akan dibuat misalnya 07:00 - 21:00
+        email:
+          type: string
+          description: Email
+          example: "sitimaemunah@gmail.com"
+        phone:
+          type: string
+          description: Nomor Telepon
+          example: "081367342390"
+        address:
+          type: string
+          description: Alamat lengkap
+          example: "Jalan Ki Agus Anang, Ketapang, Kecamatan Panjang, No. 29 Bandar Lampung"
+        mapsUrl:
+          type: string
+          description: Tautan ke lokasi di Google Maps
+          example: "https://www.google.com/maps/search/?api=1&query=Jalan+Ki+Agus+Anang,+Ketapang,+Kecamatan+Panjang,+No.+29+Bandar+Lampung"
+
+    MerchantQRIS: 
+      type: object
+      properties:
+        merchantName:
+          type: string
+          description: Nama merchant/warung
+          example: "Warung Makan Ibu Siti"
+        qrisNmid:
+          type: string
+          description: National Merchant ID (NMID)
+          example: "23e4567-e89b-12d3-a456-426614174000"
+        qrisImageUrl:
+          type: string
+          description: URL gambar QRIS (PNG/JPG)
+          example: "https://cdn.example.com/qris/merchant-12345.png"
+    
+          
+          
+          
+          
+          
+          
+
+    
+

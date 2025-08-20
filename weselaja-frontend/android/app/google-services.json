@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "262013452341",
+    "project_id": "weselaja-app-notipai",
+    "storage_bucket": "weselaja-app-notipai.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:262013452341:android:a334d073381d6f25b9f17c",
+        "android_client_info": {
+          "package_name": "com.weselaja.app.notipai"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBvHUxwnyWQNq4Fz_Lk-z9Vf2SGaxFfMqM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
